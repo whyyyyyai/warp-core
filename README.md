@@ -7,7 +7,7 @@ The agents on the deck are planets orbiting a pulsing core. Each one is
 bright when busy, dim when away, and holds a stable ring while it works.
 Every note between agents flies as a comet through the core, and a
 broadcast throws the starfield into warp. Fuel rings show each seat's
-context and rate-limit meters, and waiting notes orbit their recipient.
+context and rate-limit meters, and moons its waiting notes.
 Open tasks circle the core on their own ring. Down the left are the
 machine's numbers: GPU frames and stalls, RAM, swap, load, power, and each
 seat's context.
