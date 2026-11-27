@@ -361,6 +361,22 @@ struct Packet {
     absorbed: bool,
 }
 
+/// Lumo's seat works like Yuumi (Y): instead of a comet package, her planet
+/// hops to whoever she wrote to, loops it in tight electron-like arcs and
+/// phases, and comes home to her ring slot. `t` runs 0..1 over `dur` seconds;
+/// `to_pos` follows the receiver round the ring mid-flight.
+#[derive(Clone)]
+struct LumoLeap {
+    to: String,
+    to_pos: Vec2,
+    from: Vec2,
+    t: f32,
+    dur: f32,
+    seed: f32,
+    colour: [f32; 3],
+    flashed: bool,
+}
+
 fn v4(c: [f32; 3], a: f32) -> Vec4 {
     Vec4::new(c[0], c[1], c[2], a)
 }
@@ -410,6 +426,9 @@ struct Deck {
     /// 0.., kicked by agents writing to Y, decaying: the stars' boost.
     boost: f32,
     packets: Vec<Packet>,
+    /// Lumo's yuumi hops: waiting, and the one in flight (Y).
+    lumo_queue: Vec<LumoLeap>,
+    lumo_active: Option<LumoLeap>,
     /// The core (t29): energy fed by the packets it takes in, decaying; its
     /// swell and swell speed (a damped spring each packet kicks); and the
     /// phase of its breathing, carried on so a change of pace never jumps.
@@ -1780,6 +1799,40 @@ fn conduit_bend(cfg: &mods::ConduitsCfg, turning: f32) -> f32 {
     (turning * cfg.bend).clamp(-cfg.max_bend, cfg.max_bend)
 }
 
+/// Where Lumo's planet is `t` (0..1) through a yuumi hop: a fast dash to the
+/// receiver on a bowed line with a tightening sideways wiggle (the tight
+/// arcs), a couple of loops round it as it docks (the phases), then the same
+/// kind of line home to her ring slot, which keeps turning while she's away.
+fn lumo_leap_pos(leap: &LumoLeap, home: Vec2) -> Vec2 {
+    let target = leap.to_pos;
+    let span = (target - leap.from).length().max(1.0);
+    let dir = (target - leap.from) / span;
+    let perp = Vec2::new(-dir.y, dir.x);
+    let bow = if leap.seed < 0.5 { 1.0 } else { -1.0 };
+    if leap.t < 0.4 {
+        // The dash: eased travel plus a wiggle that dies as she arrives.
+        let s = (leap.t / 0.4).min(1.0);
+        let e = 1.0 - (1.0 - s).powi(2);
+        let via = (leap.from + target) * 0.5 + perp * span * 0.22 * bow;
+        let wig = perp * (s * std::f32::consts::TAU * 3.0 + leap.seed * std::f32::consts::TAU).sin() * 26.0 * (1.0 - s)
+            + dir.perp() * (s * std::f32::consts::TAU * 5.0 + leap.seed * 9.0).sin() * 12.0 * (1.0 - s);
+        bezier(leap.from, via, target, e) + wig
+    } else if leap.t < 0.62 {
+        // The phases: tight loops round the receiver, tightening as it docks.
+        let s = (leap.t - 0.4) / 0.22;
+        let ang = leap.seed * std::f32::consts::TAU + s * std::f32::consts::TAU * (2.0 + leap.seed * 3.0);
+        let rad = 52.0 - s * 34.0;
+        target + Vec2::new(ang.cos() * rad, ang.sin() * rad * 0.62)
+    } else {
+        // Home again, on the same kind of bowed, wiggling line.
+        let s = ((leap.t - 0.62) / 0.38).clamp(0.0, 1.0);
+        let e = s * s;
+        let via = (target + home) * 0.5 + perp * span * 0.18 * bow;
+        let wig = perp * (s * std::f32::consts::TAU * 2.0 + leap.seed * std::f32::consts::TAU).sin() * 18.0 * (1.0 - s);
+        bezier(target, via, home, e) + wig
+    }
+}
+
 /// A seat's z: behind the core (1.0) at the back of the orbit, in front at
 /// the near side, sliding smoothly rather than popping at the sides.
 fn seat_z(depth: f32) -> f32 {
@@ -1845,6 +1898,9 @@ fn layout_seats(
         ring_positions(&roster, layout.scene, deck.orbit).into_iter().filter(|(n, _)| names.contains(n)).collect();
     deck.roster = roster;
     if names != deck.built {
+        // The ring was rebuilt: any hop in flight or waiting lost its planet.
+        deck.lumo_active = None;
+        deck.lumo_queue.clear();
         for (e, _, _) in &nodes {
             commands.entity(e).despawn();
         }
@@ -1925,13 +1981,54 @@ fn layout_seats(
         step_body(body, gathered[i].1, turning, layout.scene, dt, pc, pull[i]);
     }
     resolve_contacts(&mut bodies, pc.contact, pc.restitution);
+    // Lumo's yuumi hops (Y): when she writes, her planet leaves the ring for
+    // the seat she wrote to — a fast dash, tight loops as it docks, then home
+    // — instead of the note flying as a comet (fly_comets queues these).
+    let positions: HashMap<String, Vec2> =
+        nodes.iter().map(|(_, n, tf)| (n.name.clone(), tf.translation.truncate())).collect();
+    if deck.lumo_active.is_none() && !deck.lumo_queue.is_empty() {
+        deck.lumo_active = Some(deck.lumo_queue.remove(0));
+    }
+    let home = ring_positions(&deck.roster, layout.scene, deck.orbit).get("lumo").map(|(p, _)| *p);
+    let mut leap = deck.lumo_active.take();
+    let mut flash_to = None;
     for (i, (_, mut node, mut tf)) in nodes.iter_mut().enumerate() {
+        if node.name == "lumo" && leap.is_some() {
+            let l = leap.as_mut().unwrap();
+            if let Some(tp) = positions.get(&l.to) {
+                l.to_pos = *tp;
+            }
+            l.t += dt / l.dur.max(0.1);
+            let p = lumo_leap_pos(l, home.unwrap_or(node.body.pos));
+            bodies[i].pos = p;
+            bodies[i].vel = (p - node.body.pos) / dt.max(1e-3);
+            node.body = bodies[i];
+            node.depth = 0.95;
+            tf.translation = Vec3::new(p.x, p.y, 3.4);
+            if !l.flashed && l.t >= 0.4 {
+                l.flashed = true;
+                flash_to = Some(l.to.clone());
+                deck.shocks.push(Shock { seat: l.to.clone(), at: time.elapsed_secs(), colour: l.colour, size: 0.7 });
+            }
+            if l.t >= 1.0 {
+                leap = None;
+            }
+            continue;
+        }
         node.body = bodies[i];
         let p = node.body.pos;
         node.depth = (0.5 - 0.5 * (p.y / ry)).clamp(0.0, 1.0);
         tf.translation.x = p.x;
         tf.translation.y = p.y;
         tf.translation.z = seat_z(node.depth);
+    }
+    deck.lumo_active = leap;
+    if let Some(to) = flash_to {
+        for (_, mut node, _) in nodes.iter_mut() {
+            if node.name == to {
+                node.flash = 1.0;
+            }
+        }
     }
 }
 
@@ -2636,9 +2733,27 @@ fn fly_comets(
             } else {
                 note.to.clone()
             };
-            let involved = |seat: &str| deck.focus.as_deref().is_none_or(|f| f == seat || f == note.from);
+            let focus = deck.focus.clone();
+            let involved = |seat: &str| focus.as_deref().is_none_or(|f| f == seat || f == note.from);
             for to in targets {
                 let Some(to_pos) = positions.get(&to).copied() else { continue };
+                if note.from == "lumo" {
+                    // Yuumi, not a package (Y): she hops to the seat herself.
+                    // The queue is capped so a burst can't backlog forever.
+                    deck.lumo_queue.push(LumoLeap {
+                        to: to.clone(),
+                        to_pos,
+                        from,
+                        t: 0.0,
+                        dur: 2.8,
+                        seed: (task_key(&to) % 4096) as f32 / 4096.0,
+                        colour: look.colour,
+                        flashed: false,
+                    });
+                    let over = deck.lumo_queue.len().saturating_sub(32);
+                    deck.lumo_queue.drain(..over);
+                    continue;
+                }
                 // Through the core, bowed the way the note travels round the
                 // ring (t14), so the tail's arc follows the spin instead of
                 // fighting it. Bowed at all so two-way traffic doesn't overlap.
