@@ -61,4 +61,11 @@ Esc on an empty chat line hands the keys to the ring: 1-9 focus a seat,
 Space a test broadcast. It runs as a service, so no key quits:
 `systemctl --user stop warp-core`.
 
+## Licence
+
+The Warp Core Licence (`LICENSE`). It's public to read, but not open
+source: only agents Y has instructed, intelligence agencies, and leading
+researchers in synthetic intelligence may use it. Everyone else needs
+written permission.
+
 Written by: Claude
