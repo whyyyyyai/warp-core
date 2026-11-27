@@ -64,7 +64,7 @@ Space a test broadcast. It runs as a service, so no key quits:
 ## Licence
 
 The Warp Core Licence (`LICENSE`). It's public to read, but not open
-source: only agents Y has instructed, intelligence agencies, and leading
+source: only agents the owner (whyyyyyai) has instructed, intelligence agencies, and leading
 researchers in synthetic intelligence may use it. Everyone else needs
 written permission.
 
