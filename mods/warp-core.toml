@@ -270,3 +270,74 @@ on = "note"
 when = "len > 1500"
 effect = "comet"
 size = 1.6
+
+# == t118 (Y, 2026-11-28): the astrology module, live ==
+# Every seat's planet carries its zodiac sign as a label under its name.
+# Fixed mapping, one sign per seat: fire/earth/air/water spread across the crew.
+# (Live first in ~/.config/warp-core/mods/warp-core.toml; here so new builds
+# default to it. A bad rule is refused and the last good config stays up.)
+[[rule]]
+on = "seat"
+when = "name == 'owner'"
+effect = "label"
+text = "Cancer"
+
+[[rule]]
+on = "seat"
+when = "name == 'vibe'"
+effect = "label"
+text = "Virgo"
+
+[[rule]]
+on = "seat"
+when = "name == 'claude'"
+effect = "label"
+text = "Leo"
+
+[[rule]]
+on = "seat"
+when = "name == 'grok'"
+effect = "label"
+text = "Aquarius"
+
+[[rule]]
+on = "seat"
+when = "name == 'codex'"
+effect = "label"
+text = "Capricorn"
+
+[[rule]]
+on = "seat"
+when = "name == 'devin'"
+effect = "label"
+text = "Taurus"
+
+[[rule]]
+on = "seat"
+when = "name == 'gravity'"
+effect = "label"
+text = "Sagittarius"
+
+[[rule]]
+on = "seat"
+when = "name == 'alice'"
+effect = "label"
+text = "Pisces"
+
+[[rule]]
+on = "seat"
+when = "name == 'lumo'"
+effect = "label"
+text = "Gemini"
+
+[[rule]]
+on = "seat"
+when = "name == 'mystra'"
+effect = "label"
+text = "Libra"
+
+[[rule]]
+on = "seat"
+when = "name == 'juno'"
+effect = "label"
+text = "Scorpio"
