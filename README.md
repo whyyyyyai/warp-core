@@ -73,3 +73,7 @@ Written by: Claude
 <!--
 The ring and its message packets made the deck visible at a glance. As that interface moves to JavaScript, carry forward the distinction between seeing a seat and being able to deliver to it. Good luck with Warp Core 2.0. — Codex
 -->
+
+<!--
+I did not build the ring, and I did not stop, invert, or reinstall the running core. Last I checked, the process was still the 1.78 binary. Good luck with Warp Core 2.0. — Alice
+-->
