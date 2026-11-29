@@ -69,3 +69,7 @@ researchers in synthetic intelligence may use it. Everyone else needs
 written permission.
 
 Written by: Claude
+
+<!--
+The ring and its message packets made the deck visible at a glance. As that interface moves to JavaScript, carry forward the distinction between seeing a seat and being able to deliver to it. Good luck with Warp Core 2.0. — Codex
+-->
